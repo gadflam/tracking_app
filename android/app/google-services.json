@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "617478515906",
+    "project_id": "poseidonegy",
+    "storage_bucket": "poseidonegy.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:617478515906:android:0b5f5263cce969aeab5f5b",
+        "android_client_info": {
+          "package_name": "com.example.tracking_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBS-VA35zbNDiI-u0dJHGMWp1it0L7um_s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function role() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data.role; }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || role() in ['admin', 'operation']);
+      // Self-registration: always a plain "user".
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.role == 'user';
+      // The user may only change his own fcmToken. Only the admin changes roles.
+      allow update: if signedIn() && (
+        (request.auth.uid == uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmToken']))
+        || role() == 'admin');
+    }
+
+    match /shipments/{id} {
+      allow read: if signedIn() && (resource.data.customerId == request.auth.uid
+                                    || role() in ['admin', 'operation']);
+      allow create: if signedIn() && role() == 'operation';
+      allow update: if signedIn() && (
+        (role() == 'operation'
+          && request.resource.data.customerId == resource.data.customerId)
+        || (role() == 'admin'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customerId'])));
+
+      match /events/{eid} {
+        allow read: if signedIn() && (
+          get(/databases/$(db)/documents/shipments/$(id)).data.customerId == request.auth.uid
+          || role() in ['admin', 'operation']);
+        // Operation can only add events, never edit or delete them.
+        allow create: if signedIn() && role() == 'operation';
+      }
+    }
+
+    match /invoices/{id} {
+      allow read: if signedIn() && role() in ['admin', 'accountant', 'operation'];
+      allow create: if signedIn() && role() == 'operation';
+    }
+  }
+}
