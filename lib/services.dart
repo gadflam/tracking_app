@@ -156,6 +156,65 @@ class DataService {
     await batch.commit();
   }
 
+    /// One shipment by number, or null if it doesn't exist yet.
+  static Future<Shipment?> getShipment(String shipmentNo) async {
+    if (shipmentNo.isEmpty || shipmentNo.contains('/')) return null;
+    final d = await _db.doc('shipments/$shipmentNo').get();
+    return d.exists ? Shipment.fromDoc(d) : null;
+  }
+  
+    // ---- Search helpers for the Operation screen ----
+  static final Map<String, String> _emailCache = {};
+
+  /// Shipments whose number starts with [prefix] (max 5).
+  static Future<List<Shipment>> searchShipments(String prefix) async {
+    final p = prefix.trim().toUpperCase();
+    if (p.isEmpty) return [];
+    final s = await _db
+        .collection('shipments')
+        .where(FieldPath.documentId, isGreaterThanOrEqualTo: p)
+        .where(FieldPath.documentId, isLessThan: '$p\uf8ff')
+        .limit(5)
+        .get();
+    return s.docs.map(Shipment.fromDoc).toList();
+  }
+
+  /// Customer accounts whose email starts with [prefix] (max 5).
+  static Future<List<AppUser>> searchCustomers(String prefix) async {
+    final p = prefix.trim().toLowerCase();
+    if (p.isEmpty) return [];
+    final s = await _db
+        .collection('users')
+        .where('email', isGreaterThanOrEqualTo: p)
+        .where('email', isLessThan: '$p\uf8ff')
+        .limit(10)
+        .get();
+    return s.docs.map(AppUser.fromDoc).where((u) => u.role == Role.user).take(5).toList();
+  }
+
+  /// Latest shipments of one customer.
+  static Future<List<Shipment>> shipmentsOf(String customerId) async {
+    final s = await _db
+        .collection('shipments')
+        .where('customerId', isEqualTo: customerId)
+        .limit(30)
+        .get();
+    final l = s.docs.map(Shipment.fromDoc).toList();
+    l.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return l.take(10).toList();
+  }
+
+  /// Email of a user (cached, so the same user isn't read twice).
+  static Future<String> emailOf(String uid) async {
+    final cached = _emailCache[uid];
+    if (cached != null) return cached;
+    final d = await _db.doc('users/$uid').get();
+    final email = d.exists ? AppUser.fromDoc(d).email : '';
+    _emailCache[uid] = email;
+    return email;
+  }
+
+
   static Stream<List<Invoice>> invoices() => _db
       .collection('invoices')
       .orderBy('createdAt', descending: true)
